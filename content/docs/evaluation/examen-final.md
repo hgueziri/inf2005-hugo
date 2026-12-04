@@ -3,6 +3,8 @@ title: "Examen final"
 weight: 60
 # Examen d'entraînement affiché par le shortcode « qcm » (layouts/shortcodes/qcm.html).
 # reponse : numéro du bon choix (1 = premier) ; revoir et page : section du cours à revoir.
+# Mode exploration : variantes (parties A et D16) donne le code modifié par chaque choix ;
+# emplacement (parties D17 à D20) indique la ligne du code remplacée par le code du choix.
 qcm:
   - partie: "Partie A - Conception à partir d'un code"
     contexte: |
@@ -27,6 +29,84 @@ qcm:
       - "Une classe abstraite `OptionMenu` et une classe dérivée par option, retrouvée dans un tableau de 26 objets indexé par la lettre."
       - "Un `switch (choix)` où chaque option regroupe deux étiquettes (`case 'a':` et `case 'A':`), terminé par un `default` pour les choix invalides."
       - "La conversion du caractère en entier (`int code = choix;`), puis la comparaison de `code` avec le code numérique de chaque lettre."
+    variantes:
+      - |
+        char choix;
+        std::cin >> choix;
+        if (choix == 'a' || choix == 'A') {
+            ajouterRecette();
+        }
+        if (choix == 'c' || choix == 'C') {
+            chercherRecette();
+        }
+        if (choix == 'l' || choix == 'L') {
+            listerRecettes();
+        }
+        if (choix == 'q' || choix == 'Q') {
+            quitter();
+        }
+      - |
+        class OptionMenu {
+        public:
+            virtual ~OptionMenu() = default;
+            virtual void executer() = 0;
+        };
+
+        class OptionAjouter : public OptionMenu {
+        public:
+            void executer() override { ajouterRecette(); }
+        };
+
+        // ... OptionChercher, OptionLister et OptionQuitter, sur le même modèle ...
+
+        OptionMenu* options[26] = {};   // une case par lettre, remplie au démarrage
+
+        char choix;
+        std::cin >> choix;
+        int indice = std::tolower(choix) - 'a';
+        if (indice >= 0 && indice < 26 && options[indice] != nullptr) {
+            options[indice]->executer();
+        } else {
+            std::cout << "Choix invalide\n";
+        }
+      - |
+        char choix;
+        std::cin >> choix;
+        switch (choix) {
+            case 'a':
+            case 'A':
+                ajouterRecette();
+                break;
+            case 'c':
+            case 'C':
+                chercherRecette();
+                break;
+            case 'l':
+            case 'L':
+                listerRecettes();
+                break;
+            case 'q':
+            case 'Q':
+                quitter();
+                break;
+            default:
+                std::cout << "Choix invalide\n";
+        }
+      - |
+        char choix;
+        std::cin >> choix;
+        int code = choix;
+        if (code == 97 || code == 65) {
+            ajouterRecette();
+        } else if (code == 99 || code == 67) {
+            chercherRecette();
+        } else if (code == 108 || code == 76) {
+            listerRecettes();
+        } else if (code == 113 || code == 81) {
+            quitter();
+        } else {
+            std::cout << "Choix invalide\n";
+        }
     reponse: 3
     explication: "`switch` convient à un choix parmi plusieurs valeurs entières ou caractères : chaque option est un `case`, et deux étiquettes placées l'une après l'autre partagent le même traitement, puisque l'exécution se poursuit jusqu'au `break`. `default` traite tous les autres caractères. (A) évalue tous les tests et ne permet plus de reconnaître simplement un choix invalide. (B) fonctionne, mais une hiérarchie de classes est démesurée pour un menu de quelques options sans données propres. (D) rend le code plus obscur sans rien simplifier."
     revoir: "la-structure-switch"
@@ -54,6 +134,85 @@ qcm:
       - "Porter la taille du tableau à 10 000 places, ce qui devrait suffire pour toutes les éditions futures du demi-marathon."
       - "Ajouter dans `ajouter()` un test qui refuse les nouvelles inscriptions lorsque le tableau est plein, en affichant un message d'erreur."
       - "Créer un second tableau de 200 places dans une classe dérivée `InscriptionsEtendues`, utilisée lorsque le premier tableau est plein."
+    variantes:
+      - |
+        class Inscriptions {
+        private:
+            std::vector<Coureur> coureurs;
+
+        public:
+            void ajouter(const Coureur& c) {
+                coureurs.push_back(c);
+            }
+
+            int taille() const { return coureurs.size(); }
+        };
+      - |
+        class Inscriptions {
+        private:
+            Coureur coureurs[10000];
+            int nombre = 0;
+
+        public:
+            void ajouter(const Coureur& c) {
+                coureurs[nombre] = c;
+                ++nombre;
+            }
+
+            int taille() const { return nombre; }
+        };
+      - |
+        class Inscriptions {
+        private:
+            Coureur coureurs[200];
+            int nombre = 0;
+
+        public:
+            void ajouter(const Coureur& c) {
+                if (nombre == 200) {
+                    std::cout << "Erreur : plus de place pour une inscription\n";
+                    return;
+                }
+                coureurs[nombre] = c;
+                ++nombre;
+            }
+
+            int taille() const { return nombre; }
+        };
+      - |
+        class Inscriptions {
+        protected:
+            Coureur coureurs[200];
+            int nombre = 0;
+
+        public:
+            virtual ~Inscriptions() = default;
+
+            virtual void ajouter(const Coureur& c) {
+                coureurs[nombre] = c;
+                ++nombre;
+            }
+
+            virtual int taille() const { return nombre; }
+        };
+
+        class InscriptionsEtendues : public Inscriptions {
+        private:
+            Coureur suite[200];
+            int nombreSuite = 0;
+
+        public:
+            void ajouter(const Coureur& c) override {
+                if (nombre < 200) {
+                    Inscriptions::ajouter(c);
+                } else {
+                    suite[nombreSuite] = c;
+                    ++nombreSuite;
+                }
+            }
+
+            int taille() const override { return nombre + nombreSuite; }
+        };
     reponse: 1
     explication: "Un `std::vector` gère lui-même sa mémoire : sa taille augmente au fil des `push_back()`, et `size()` donne toujours le nombre exact d'éléments, sans compteur à tenir à jour. Pour le code qui utilise la classe, rien ne change. (B) repousse la limite sans la supprimer et réserve de la mémoire inutile. (C) évite le débordement, mais refuse des participants alors que rien ne justifie cette limite. (D) complique la classe et ne fait que repousser le problème."
     revoir: "manipuler-std-vector-au-dela-du-premier-exemple"
@@ -85,6 +244,89 @@ qcm:
       - "Remplacer les deux threads par deux appels successifs à `calculerSerie()`, puisque le programme fonctionne alors sur tous les systèmes."
       - "Lancer chaque calcul dans un processus distinct, en démarrant deux fois le programme à l'aide d'un script propre à chaque système."
       - "Utiliser `std::thread`, qui fait partie de la bibliothèque standard : `std::thread t1(calculerSerie, 1);`, puis `t1.join();`."
+    variantes:
+      - |
+        #ifdef _WIN32
+        #include <windows.h>
+
+        DWORD WINAPI calculerSerie(LPVOID argument) {
+            int numero = *static_cast<int*>(argument);
+            // ... calcul de la série numero ...
+            return 0;
+        }
+        #else
+        #include <pthread.h>
+
+        void* calculerSerie(void* argument) {
+            int numero = *static_cast<int*>(argument);
+            // ... calcul de la série numero ...
+            return nullptr;
+        }
+        #endif
+
+        int main() {
+            int un = 1, deux = 2;
+        #ifdef _WIN32
+            HANDLE t1 = CreateThread(nullptr, 0, calculerSerie, &un, 0, nullptr);
+            HANDLE t2 = CreateThread(nullptr, 0, calculerSerie, &deux, 0, nullptr);
+            WaitForSingleObject(t1, INFINITE);
+            WaitForSingleObject(t2, INFINITE);
+            CloseHandle(t1);
+            CloseHandle(t2);
+        #else
+            pthread_t t1, t2;
+            pthread_create(&t1, nullptr, calculerSerie, &un);
+            pthread_create(&t2, nullptr, calculerSerie, &deux);
+            pthread_join(t1, nullptr);
+            pthread_join(t2, nullptr);
+        #endif
+            return 0;
+        }
+      - |
+        void* calculerSerie(void* argument) {
+            int numero = *static_cast<int*>(argument);
+            // ... calcul de la série numero ...
+            return nullptr;
+        }
+
+        int main() {
+            int un = 1, deux = 2;
+            calculerSerie(&un);
+            calculerSerie(&deux);
+            return 0;
+        }
+      - |
+        #include <cstdlib>
+
+        void* calculerSerie(void* argument) {
+            int numero = *static_cast<int*>(argument);
+            // ... calcul de la série numero ...
+            return nullptr;
+        }
+
+        int main(int argc, char* argv[]) {
+            int numero = std::atoi(argv[1]);   // numéro de la série, reçu du script
+            calculerSerie(&numero);
+            return 0;
+        }
+
+        // lancer.sh (Linux) :     ./calcul 1 &  ./calcul 2 &  wait
+        // lancer.bat (Windows) :  start /b calcul.exe 1
+        //                         start /b calcul.exe 2
+      - |
+        #include <thread>
+
+        void calculerSerie(int numero) {
+            // ... calcul de la série numero ...
+        }
+
+        int main() {
+            std::thread t1(calculerSerie, 1);
+            std::thread t2(calculerSerie, 2);
+            t1.join();
+            t2.join();
+            return 0;
+        }
     reponse: 4
     explication: "`std::thread` fait partie de la bibliothèque standard depuis C++11 : le même code compile sous Linux, Windows et macOS, et la fonction peut recevoir ses arguments avec leur vrai type (ici un `int`), sans conversion depuis `void*`. (A) fonctionne, mais oblige à maintenir deux versions du même code. (B) est portable, mais supprime le parallélisme. (C) déplace le problème vers des scripts propres à chaque système et complique la récupération des résultats."
     revoir: "approche-moderne-std-thread"
@@ -119,6 +361,99 @@ qcm:
       - "Déclarer `prix()` virtuelle dans `Billet` (`virtual double prix() const`) et la redéfinir avec `override` dans `BilletEtudiant`."
       - "Ajouter dans `Billet` un attribut `bool etudiant`, testé dans `prix()` pour renvoyer le plein tarif ou le tarif réduit selon le cas."
       - "Faire hériter `Billet` de `BilletEtudiant`, afin que le prix réduit soit trouvé en premier lors de l'appel à `prix()`."
+    variantes:
+      - |
+        class Billet {
+        public:
+            virtual ~Billet() = default;
+            double prix() const { return 14.0; }
+        };
+
+        class BilletEtudiant : public Billet {
+        public:
+            double prix() const { return 7.0; }
+        };
+
+        void encaisser(const Billet& billet) {
+            std::cout << "Montant : " << billet.prix() << " $\n";
+        }
+
+        void encaisser(const BilletEtudiant& billet) {
+            std::cout << "Montant : " << billet.prix() << " $\n";
+        }
+
+        int main() {
+            BilletEtudiant b;
+            encaisser(b);   // affiche « Montant : 7 $ »
+            return 0;
+        }
+      - |
+        class Billet {
+        public:
+            virtual ~Billet() = default;
+            virtual double prix() const { return 14.0; }
+        };
+
+        class BilletEtudiant : public Billet {
+        public:
+            double prix() const override { return 7.0; }
+        };
+
+        void encaisser(const Billet& billet) {
+            std::cout << "Montant : " << billet.prix() << " $\n";
+        }
+
+        int main() {
+            BilletEtudiant b;
+            encaisser(b);   // affiche « Montant : 7 $ »
+            return 0;
+        }
+      - |
+        class Billet {
+        private:
+            bool etudiant;
+
+        public:
+            explicit Billet(bool e = false) : etudiant(e) {}
+            virtual ~Billet() = default;
+            double prix() const { return etudiant ? 7.0 : 14.0; }
+        };
+
+        class BilletEtudiant : public Billet {
+        public:
+            BilletEtudiant() : Billet(true) {}
+        };
+
+        void encaisser(const Billet& billet) {
+            std::cout << "Montant : " << billet.prix() << " $\n";
+        }
+
+        int main() {
+            BilletEtudiant b;
+            encaisser(b);   // affiche « Montant : 7 $ »
+            return 0;
+        }
+      - |
+        class BilletEtudiant {
+        public:
+            virtual ~BilletEtudiant() = default;
+            double prix() const { return 7.0; }
+        };
+
+        class Billet : public BilletEtudiant {
+        public:
+            double prix() const { return 14.0; }
+        };
+
+        void encaisser(const Billet& billet) {
+            std::cout << "Montant : " << billet.prix() << " $\n";
+        }
+
+        int main() {
+            BilletEtudiant b;
+            encaisser(b);   // ne compile pas : b n'est pas un Billet
+            return 0;
+        }
     reponse: 2
     explication: "Sans `virtual`, l'appel `billet.prix()` est résolu à la compilation, d'après le type de la référence (`const Billet&`) : c'est toujours la version de `Billet` qui s'exécute. Une fonction virtuelle est choisie à l'exécution, selon le type réel de l'objet, et `override` fait vérifier la redéfinition par le compilateur. (A) fonctionne pour ces deux types, mais chaque nouvelle catégorie de billet exigerait une nouvelle fonction. (C) remplace le polymorphisme par un test qu'il faudra modifier pour chaque nouvelle catégorie. (D) inverse la relation : un billet n'**est** pas un billet étudiant."
     revoir: "un-premier-appel-polymorphe"
@@ -141,6 +476,69 @@ qcm:
       - "Une classe abstraite `EntreeJournal` et une classe dérivée par type de donnée, que le code appelant crée puis transmet au journal."
       - "Une fonction `journaliser(double valeur)` qui reçoit les codes d'erreur comme les mesures, et la fonction `journaliserTexte()` pour les messages."
       - "Trois fonctions surchargées, toutes nommées `journaliser()`, qui se distinguent par la liste de leurs paramètres."
+    variantes:
+      - |
+        void journaliser(const std::string& message);
+
+        // Utilisation :
+        // journaliser("Demarrage");
+        // journaliser(std::to_string(404));
+        // journaliser(std::to_string(73.5) + " ms");
+      - |
+        class EntreeJournal {
+        public:
+            virtual ~EntreeJournal() = default;
+            virtual std::string texte() const = 0;
+        };
+
+        class EntreeTexte : public EntreeJournal {
+        private:
+            std::string message;
+        public:
+            explicit EntreeTexte(const std::string& m) : message(m) {}
+            std::string texte() const override { return message; }
+        };
+
+        class EntreeCode : public EntreeJournal {
+        private:
+            int codeErreur;
+        public:
+            explicit EntreeCode(int c) : codeErreur(c) {}
+            std::string texte() const override { return "Code " + std::to_string(codeErreur); }
+        };
+
+        class EntreeMesure : public EntreeJournal {
+        private:
+            double valeur;
+            std::string unite;
+        public:
+            EntreeMesure(double v, const std::string& u) : valeur(v), unite(u) {}
+            std::string texte() const override { return std::to_string(valeur) + " " + unite; }
+        };
+
+        void journaliser(const EntreeJournal& entree);
+
+        // Utilisation :
+        // journaliser(EntreeTexte("Demarrage"));
+        // journaliser(EntreeCode(404));
+        // journaliser(EntreeMesure(73.5, "ms"));
+      - |
+        void journaliserTexte(const std::string& message);
+        void journaliser(double valeur);
+
+        // Utilisation :
+        // journaliserTexte("Demarrage");
+        // journaliser(404);
+        // journaliser(73.5);
+      - |
+        void journaliser(const std::string& message);
+        void journaliser(int codeErreur);
+        void journaliser(double valeur, const std::string& unite);
+
+        // Utilisation :
+        // journaliser("Demarrage");
+        // journaliser(404);
+        // journaliser(73.5, "ms");
     reponse: 4
     explication: "La surcharge permet de donner le même nom à des fonctions qui réalisent la même opération sur des données différentes : le compilateur choisit la bonne version d'après les arguments, et chaque version garde son traitement propre. On écrit simplement `journaliser(404)` ou `journaliser(73.5, \"ms\")`. (A) reporte la conversion sur chaque appel et disperse le format du journal. (B) fonctionne, mais oblige à créer un objet pour chaque ligne écrite : c'est beaucoup de code pour un besoin simple. (C) perd l'unité de mesure et confond les codes d'erreur avec des mesures."
     revoir: "la-surcharge-des-fonctions"
@@ -377,6 +775,13 @@ qcm:
     page: "/docs/modules/module-5"
   - partie: "Partie D - Choix du code"
     question: "Dans un logiciel de caisse, le prix d'un article taxes comprises sert à plusieurs endroits : on l'affiche, on l'ajoute au total de la facture et on l'écrit dans le journal des ventes. Quelle fonction convient le mieux ?"
+    code: |
+      // fonction prixTaxesComprises() à choisir
+
+      void enregistrerVente(double prix, double& total, std::ofstream& journal) {
+          // afficher le prix taxes comprises, l'ajouter au total
+          // et l'écrire dans le journal des ventes
+      }
     choix_code: true
     choix:
       - |
@@ -399,12 +804,64 @@ qcm:
             std::cin >> prix;
             return prix * 1.14975;
         }
+    variantes:
+      - |
+        double prixTaxesComprises(double prix) {
+            return prix * 1.14975;
+        }
+
+        void enregistrerVente(double prix, double& total, std::ofstream& journal) {
+            double ttc = prixTaxesComprises(prix);
+            std::cout << ttc << '\n';
+            total += ttc;
+            journal << ttc << '\n';
+        }
+      - |
+        void prixTaxesComprises(double prix) {
+            std::cout << prix * 1.14975 << '\n';
+        }
+
+        void enregistrerVente(double prix, double& total, std::ofstream& journal) {
+            prixTaxesComprises(prix);
+            total += prix * 1.14975;
+            journal << prix * 1.14975 << '\n';
+        }
+      - |
+        double resultat = 0.0;
+
+        void prixTaxesComprises(double prix) {
+            resultat = prix * 1.14975;
+        }
+
+        void enregistrerVente(double prix, double& total, std::ofstream& journal) {
+            prixTaxesComprises(prix);
+            std::cout << resultat << '\n';
+            total += resultat;
+            journal << resultat << '\n';
+        }
+      - |
+        double prixTaxesComprises() {
+            double prix = 0.0;
+            std::cin >> prix;
+            return prix * 1.14975;
+        }
+
+        void enregistrerVente(double prix, double& total, std::ofstream& journal) {
+            double ttc = prixTaxesComprises();
+            std::cout << ttc << '\n';
+            total += ttc;
+            journal << ttc << '\n';
+        }
     reponse: 1
     explication: "Une fonction qui **renvoie** son résultat laisse l'appelant décider de ce qu'il en fait : `total += prixTaxesComprises(p);`, l'affichage et l'écriture dans le journal utilisent la même fonction. (B) affiche le prix, mais ne le transmet pas : impossible de l'ajouter au total ou de l'écrire dans le journal. (C) fonctionne, mais passe par une variable globale que toute partie du programme peut modifier, et chaque appel écrase le résultat précédent. (D) lit le prix au clavier : la fonction ne peut pas servir pour un prix déjà connu, comme celui d'un article de la facture."
     revoir: "definition-et-valeur-de-retour"
     page: "/docs/modules/module-3"
   - partie: "Partie D - Choix du code"
     question: "Le `std::map<std::string, int> stock` associe le nom de chaque produit à sa quantité en stock. Quel fragment affiche la quantité de kiwis si ce produit existe, et « Produit inconnu » sinon, sans modifier `stock` ?"
+    code: |
+      std::map<std::string, int> stock = {{"pomme", 12}, {"poire", 0}};
+
+      // fragment à choisir
     choix_code: true
     choix:
       - |
@@ -433,6 +890,7 @@ qcm:
         } else {
             std::cout << "Produit inconnu\n";
         }
+    emplacement: "// fragment à choisir"
     reponse: 3
     explication: "La méthode `find()` cherche une clé sans modifier le `map` : elle renvoie un itérateur vers l'élément trouvé, ou `end()` si la clé est absente, et `it->second` donne alors la quantité. (A) modifie `stock` : l'opérateur `[]` ajoute l'entrée « kiwi », avec la quantité 0, lorsque la clé est absente ; de plus, un produit dont le stock est épuisé serait déclaré inconnu. (B) déréférence `end()` lorsque la clé est absente, ce qu'il ne faut jamais faire : le comportement du programme est alors imprévisible. (D) ne compile pas : un itérateur ne s'utilise pas comme une condition, il doit être comparé à `end()`."
     revoir: "associer-des-cles-a-des-valeurs-avec-std-map"
@@ -448,6 +906,8 @@ qcm:
 
       public:
           Version(int ma, int mi) : majeur(ma), mineur(mi) {}
+
+          // méthode à choisir
       };
     question: "Deux versions sont égales lorsque leurs numéros majeur et mineur sont égaux. Quelle méthode, ajoutée à la classe, permet d'écrire `if (installee == requise)` pour deux objets `Version` distincts ?"
     choix_code: true
@@ -468,12 +928,21 @@ qcm:
         bool estEgale(const Version& autre) const {
             return majeur == autre.majeur && mineur == autre.mineur;
         }
+    emplacement: "// méthode à choisir"
     reponse: 2
     explication: "Une méthode `operator==` donne un sens à `==` pour la classe : `installee == requise` équivaut à `installee.operator==(requise)`. L'objet de gauche est l'objet courant, et `autre` désigne celui de droite : comparer leurs attributs compare leurs **valeurs**. (A) compare les adresses des deux objets : il vérifie s'il s'agit du **même** objet, et deux objets distincts portant les mêmes numéros seraient déclarés différents. (C) ne compile pas : une méthode reçoit déjà l'opérande de gauche, l'objet courant, et `operator==` n'accepte donc qu'un seul paramètre. (D) compare correctement les numéros, mais il faut alors écrire `installee.estEgale(requise)` : l'expression `installee == requise` ne compile pas."
     revoir: "principes-de-base"
     page: "/docs/modules/module-4"
   - partie: "Partie D - Choix du code"
     question: "La fonction `void compresser(const std::string& dossier)` compresse un dossier de photos. On veut la lancer en arrière-plan sur le dossier « photos », pendant que `main()` affiche une barre de progression avec `afficherProgression()`, puis attendre la fin de la compression. Quel fragment convient ?"
+    code: |
+      void compresser(const std::string& dossier);
+      void afficherProgression();
+
+      int main() {
+          // fragment à choisir
+          return 0;
+      }
     choix_code: true
     choix:
       - |
@@ -492,6 +961,7 @@ qcm:
         std::thread t(compresser, "photos");
         afficherProgression();
         t.join();
+    emplacement: "// fragment à choisir"
     reponse: 4
     explication: "Le constructeur de `std::thread` reçoit la fonction à exécuter, suivie de ses arguments : `compresser` s'exécute alors dans un nouveau thread, pendant que `main()` affiche la progression, puis `join()` attend la fin de la compression. (A) appelle `compresser(\"photos\")` immédiatement, dans `main()`, et tente de créer un thread à partir de son résultat, de type `void` : le fragment ne compile pas. (B) compresse d'abord tout le dossier, puis affiche la progression : il n'y a plus rien à suivre. (C) ne compile pas : la fonction doit précéder ses arguments."
     revoir: "approche-moderne-std-thread"
@@ -511,6 +981,16 @@ qcm:
           virtual void afficher() const {
               std::cout << "Lieu : " << nom << '\n';
           }
+      };
+
+      class Restaurant : public PointInteret {
+      private:
+          std::string cuisine;
+
+      public:
+          Restaurant(const std::string& n, const std::string& c) : PointInteret(n), cuisine(c) {}
+
+          // redéfinition à choisir
       };
     question: "La classe dérivée `Restaurant` ajoute un attribut `cuisine`. Sa méthode `afficher()` doit afficher les informations communes, puis le type de cuisine. Quelle redéfinition convient ?"
     choix_code: true
@@ -535,6 +1015,7 @@ qcm:
             std::cout << "Cuisine : " << cuisine << '\n';
             PointInteret::afficher();
         }
+    emplacement: "// redéfinition à choisir"
     reponse: 3
     explication: "L'opérateur de résolution de portée permet d'appeler explicitement la version de la classe de base, `PointInteret::afficher()`, depuis la redéfinition : on réutilise son code au lieu de le recopier. (A) appelle `afficher()` sur le même objet, c'est-à-dire la redéfinition elle-même : la fonction s'appelle sans fin. (B) ne compile pas, car `nom` est privé dans `PointInteret`. (D) affiche le type de cuisine avant les informations communes, contrairement à ce qui est demandé."
     revoir: "exemple-de-deux-classes-de-base"
@@ -580,7 +1061,7 @@ L'examen dure **3 heures** et compte **20 questions à choix multiple**, répart
 
 ## Examen d'entraînement
 
-Cet examen factice reprend la structure de l'examen final : 20 questions à choix multiple, en quatre parties. Il n'est pas noté. Choisissez une réponse pour chaque question : la bonne réponse et une explication s'affichent aussitôt, avec un lien vers la section du cours à revoir. Vos réponses ne sont ni enregistrées ni transmises. Les questions de l'examen final sont différentes, mais de même nature.
+Cet examen factice reprend la structure de l'examen final : 20 questions à choix multiple, en quatre parties. Il n'est pas noté. Dans les parties A et D, choisir une réponse modifie le code de la question pour montrer ce qu'elle change : les lignes ajoutées ou modifiées sont surlignées. Vous pouvez essayer les choix l'un après l'autre et comparer. Quand vous avez fait votre choix, cliquez sur « Révéler la réponse » : la bonne réponse et une explication s'affichent, avec un lien vers la section du cours à revoir. « Réinitialiser » remet la question dans son état initial. Vos réponses ne sont ni enregistrées ni transmises. Les questions de l'examen final sont différentes, mais de même nature.
 
 | Partie | Questions | Ce qui est demandé |
 |---|---|---|
@@ -589,4 +1070,4 @@ Cet examen factice reprend la structure de l'examen final : 20 questions à choi
 | C - Lecture de code | 11 à 15 | Déterminer ce que fait ou affiche un programme. |
 | D - Choix du code | 16 à 20 | À partir d'un besoin, choisir le code qui y répond le mieux. |
 
-{{< qcm bouton="Recommencer l'examen d'entraînement" >}}
+{{< qcm mode="exploration" bouton="Recommencer l'examen d'entraînement" >}}

@@ -19,11 +19,27 @@
         choix_code: true           # facultatif : chaque choix est un extrait C++ affiché en bloc
         partie: "Partie A — ..."   # facultatif : titre affiché quand la partie change
   Le lien « Revoir » reprend le titre de la section ; la compilation échoue si la section n'existe pas.
-  Paramètre facultatif du shortcode : bouton="Texte du bouton Recommencer".
+  Paramètres facultatifs du shortcode : bouton="Texte du bouton Recommencer" ; mode="exploration".
+
+  Mode exploration ({{< qcm mode="exploration" >}}, utilisé par l'examen d'entraînement) : choisir une
+  réponse ne corrige pas la question. Si la question prévoit des variantes de code, le code affiché
+  devient celui du choix, et les lignes ajoutées ou modifiées sont surlignées. Chaque question a deux
+  boutons : « Révéler la réponse » (bonne réponse et explication, d'après le choix courant ; on peut
+  ensuite continuer à explorer les choix) et « Réinitialiser » (retour à l'état initial). Deux façons,
+  exclusives, de fournir les variantes :
+        variantes:                 # une version complète de `code` par choix, dans l'ordre des choix ;
+          - |                      #   "" = ce choix ne modifie pas le code
+            int x = 4;
+        emplacement: "// ici"      # avec choix_code : la ligne de `code` dont le texte est exactement
+                                   #   « // ici » est remplacée par le code du choix, à la même indentation
+  Ces deux champs sont ignorés hors du mode exploration.
 */ -}}
 {{- $questions := .Page.Params.qcm -}}
 {{- $lettres := slice "A" "B" "C" "D" "E" -}}
 {{- $bouton := .Get "bouton" | default "Recommencer le questionnaire" -}}
+{{- $mode := .Get "mode" | default "" -}}
+{{- if not (in (slice "" "exploration") $mode) }}{{ errorf "qcm %s : mode « %s » inconnu (seul « exploration » existe)" .Page.Path $mode }}{{ end -}}
+{{- $exploration := eq $mode "exploration" -}}
 {{- $partie := "" -}}
 <style>
 .inf2005-qcm-question { margin: 1.25rem 0; padding: 1rem 1.1rem; border: 1px solid #c2d8eb; border-radius: 6px; background: #ffffff; }
@@ -57,8 +73,20 @@
   font: inherit; font-size: .9em; cursor: pointer;
   border: 1px solid #0b2545; border-radius: 4px; padding: .35rem .9rem; background: #0b2545; color: #ffffff;
 }
+{{- if $exploration }}
+.inf2005-qcm-code-titre { margin: .6rem 0 .2rem; font-size: .85em; font-style: italic; color: #475569; }
+.inf2005-qcm-question .inf2005-qcm-code .highlight { margin-top: 0; }
+.inf2005-qcm-ajout { background: #fff8c5; box-shadow: inset 3px 0 #d4a72c; }
+.inf2005-qcm-retrait-avant { box-shadow: inset 0 2px #bc4c00; }
+.inf2005-qcm-ajout.inf2005-qcm-retrait-avant { box-shadow: inset 3px 0 #d4a72c, inset 0 2px #bc4c00; }
+.inf2005-qcm-retrait-apres { box-shadow: inset 0 -2px #bc4c00; }
+.inf2005-qcm-ajout.inf2005-qcm-retrait-apres { box-shadow: inset 3px 0 #d4a72c, inset 0 -2px #bc4c00; }
+.inf2005-qcm-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.inf2005-qcm button.inf2005-qcm-secondaire { background: #ffffff; color: #0b2545; }
+.inf2005-qcm button:disabled { opacity: .5; cursor: default; }
+{{- end }}
 </style>
-<div class="inf2005-qcm">
+<div class="inf2005-qcm"{{ if $exploration }} data-mode="exploration"{{ end }}>
   {{- range $i, $q := $questions }}
   {{- $n := add $i 1 }}
   {{- if or (lt (int $q.reponse) 1) (gt (int $q.reponse) (len $q.choix)) }}
@@ -71,6 +99,62 @@
     <span class="inf2005-qcm-num">Question {{ $n }}</span>
     {{- $code := "" }}
     {{- with $q.code }}{{ $code = $.Page.RenderString (dict "display" "block") (printf "```cpp\n%s\n```" (strings.TrimRight "\n" .)) }}{{ end }}
+    {{- if $exploration }}
+      {{- /* Texte de la variante de chaque choix ("" : le code ne change pas) */}}
+      {{- $textes := slice }}
+      {{- if and $q.variantes $q.emplacement }}
+        {{- errorf "qcm %s, question %d : variantes et emplacement ne peuvent pas être utilisés ensemble" $.Page.Path $n }}
+      {{- end }}
+      {{- if and (or $q.variantes $q.emplacement) (not $q.code) }}
+        {{- errorf "qcm %s, question %d : des variantes exigent un code de départ (champ code)" $.Page.Path $n }}
+      {{- end }}
+      {{- with $q.variantes }}
+        {{- if ne (len .) (len $q.choix) }}
+          {{- errorf "qcm %s, question %d : %d variantes pour %d choix" $.Page.Path $n (len .) (len $q.choix) }}
+        {{- end }}
+        {{- $textes = . }}
+      {{- end }}
+      {{- with $q.emplacement }}
+        {{- $emplacement := . }}
+        {{- if not $q.choix_code }}
+          {{- errorf "qcm %s, question %d : emplacement exige choix_code: true" $.Page.Path $n }}
+        {{- end }}
+        {{- $lignes := split (strings.TrimRight "\n" $q.code) "\n" }}
+        {{- $trouvees := 0 }}
+        {{- $indentation := "" }}
+        {{- range $lignes }}
+          {{- if eq (strings.TrimSpace .) $emplacement }}
+            {{- $trouvees = add $trouvees 1 }}
+            {{- $indentation = substr . 0 (sub (len .) (len (strings.TrimLeft " \t" .))) }}
+          {{- end }}
+        {{- end }}
+        {{- if ne $trouvees 1 }}
+          {{- errorf "qcm %s, question %d : la ligne d'emplacement « %s » apparaît %d fois dans le code (1 attendue)" $.Page.Path $n $emplacement $trouvees }}
+        {{- end }}
+        {{- range $q.choix }}
+          {{- $insertion := slice }}
+          {{- range split (strings.TrimRight "\n" .) "\n" }}
+            {{- $insertion = $insertion | append (cond (eq . "") "" (print $indentation .)) }}
+          {{- end }}
+          {{- $sortie := slice }}
+          {{- range $lignes }}
+            {{- if eq (strings.TrimSpace .) $emplacement }}{{ $sortie = $sortie | append $insertion }}{{ else }}{{ $sortie = $sortie | append . }}{{ end }}
+          {{- end }}
+          {{- $textes = $textes | append (delimit $sortie "\n") }}
+        {{- end }}
+      {{- end }}
+      {{- /* Le code d'origine, suivi des variantes cachées ; le script affiche celle du choix courant */}}
+      {{- with $textes }}
+        {{- $html := printf `<p class="inf2005-qcm-code-titre" aria-live="polite">Code d'origine</p><div class="inf2005-qcm-variante" data-variante="0">%s</div>` $code }}
+        {{- range $j, $t := . }}
+          {{- if ne (strings.TrimSpace $t) "" }}
+            {{- $rendu := $.Page.RenderString (dict "display" "block") (printf "```cpp\n%s\n```" (strings.TrimRight "\n" $t)) }}
+            {{- $html = printf `%s<div class="inf2005-qcm-variante" data-variante="%d" hidden>%s</div>` $html (add $j 1) $rendu }}
+          {{- end }}
+        {{- end }}
+        {{- $code = printf `<div class="inf2005-qcm-code">%s</div>` $html | safeHTML }}
+      {{- end }}
+    {{- end }}
     {{- $enonce := $q.question | $.Page.RenderString }}
     {{- with $q.contexte }}
     <div class="inf2005-qcm-contexte">{{ $.Page.RenderString (dict "display" "block") . }}</div>
@@ -87,6 +171,12 @@
         {{- else }}<span>{{ $c | $.Page.RenderString }}</span>{{ end }}</label>
       {{- end }}
     </div>
+    {{- if $exploration }}
+    <div class="inf2005-qcm-actions">
+      <button type="button" data-action="reveler">Révéler la réponse</button>
+      <button type="button" class="inf2005-qcm-secondaire" data-action="reinitialiser">Réinitialiser</button>
+    </div>
+    {{- end }}
     <div class="inf2005-qcm-retroaction" aria-live="polite" hidden>
       <p class="inf2005-qcm-verdict"></p>
       <p>{{ $q.explication | $.Page.RenderString }}</p>
@@ -110,16 +200,27 @@
   var qcm = document.currentScript.previousElementSibling;
   var questions = Array.prototype.slice.call(qcm.querySelectorAll(".inf2005-qcm-question"));
   var bilan = qcm.querySelector(".inf2005-qcm-bilan");
+  // Mode exploration : un choix montre son effet sur le code ; la correction attend « Révéler la réponse »
+  var exploration = qcm.getAttribute("data-mode") === "exploration";
+
+  function chaque(liste, f) { Array.prototype.forEach.call(liste, f); }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+  function lettre(q, valeur) { return q.querySelectorAll(".inf2005-qcm-lettre")[valeur - 1].textContent; }
 
   function majBilan() {
     var n = questions.length;
     var repondues = qcm.querySelectorAll(".repondue").length;
     var bonnes = qcm.querySelectorAll(".bonne").length;
     if (!repondues) {
-      bilan.textContent = n + " questions : choisissez une réponse pour afficher l'explication.";
+      bilan.textContent = exploration
+        ? n + " questions : choisissez une réponse pour voir son effet sur le code, puis révélez la bonne réponse."
+        : n + " questions : choisissez une réponse pour afficher l'explication.";
       return;
     }
-    var t = "Bonnes réponses : " + bonnes + " sur " + repondues + (repondues > 1 ? " questions répondues" : " question répondue") + " (" + n + " au total).";
+    var t = "Bonnes réponses : " + bonnes + " sur " + repondues
+      + (exploration ? (repondues > 1 ? " questions révélées" : " question révélée")
+                     : (repondues > 1 ? " questions répondues" : " question répondue"))
+      + " (" + n + " au total).";
     if (repondues === n) {
       if (bonnes === n) t += " Excellent : toutes les notions sont bien comprises !";
       else if (bonnes >= 0.7 * n) t += " Bon travail ! Revoyez les sections indiquées sous les questions manquées.";
@@ -128,37 +229,110 @@
     bilan.textContent = t;
   }
 
-  // Première réponse choisie : on corrige, on montre la bonne réponse et l'explication
-  qcm.addEventListener("change", function (e) {
-    var choisi = e.target;
-    var q = choisi.closest(".inf2005-qcm-question");
-    if (!q || q.classList.contains("repondue")) return;
+  // Corrige la question d'après le choix « choisi » (null : aucun choix), montre la bonne réponse et l'explication
+  function corriger(q, choisi) {
     var bonne = q.getAttribute("data-reponse");
-    var juste = choisi.value === bonne;
+    var juste = !!choisi && choisi.value === bonne;
     q.classList.add("repondue", juste ? "bonne" : "mauvaise");
-    Array.prototype.forEach.call(q.querySelectorAll("input"), function (r) {
-      r.disabled = true;
+    chaque(q.querySelectorAll("input"), function (r) {
+      if (!exploration) r.disabled = true;
       if (r.value === bonne) r.parentNode.classList.add("correct");
       else if (r === choisi) r.parentNode.classList.add("incorrect");
     });
-    var lettre = q.querySelector("label.correct .inf2005-qcm-lettre").textContent;
-    q.querySelector(".inf2005-qcm-verdict").textContent = juste ? "Bonne réponse !" : "Pas tout à fait : la bonne réponse est " + lettre + ".";
+    var l = lettre(q, bonne);
+    q.querySelector(".inf2005-qcm-verdict").textContent = juste ? "Bonne réponse !"
+      : choisi ? "Pas tout à fait : la bonne réponse est " + l + "."
+      : "Aucune réponse choisie : la bonne réponse est " + l + ".";
     q.querySelector(".inf2005-qcm-retroaction").hidden = false;
+    var reveler = q.querySelector('[data-action="reveler"]');
+    if (reveler) reveler.disabled = true;
     majBilan();
+  }
+
+  // Surligne les lignes de « variante » absentes de « origine » et marque l'endroit des lignes retirées
+  // (plus longue sous-suite commune des lignes) ; renvoie le nombre de lignes ajoutées et retirées.
+  function comparer(origine, variante) {
+    if (variante.inf2005Diff) return variante.inf2005Diff;
+    function lignes(bloc) { return Array.prototype.slice.call(bloc.querySelector("code").children); }
+    function texte(ligne) { return ligne.textContent.replace(/\s+$/, ""); }
+    var a = lignes(origine).map(texte), elems = lignes(variante), b = elems.map(texte);
+    var lcs = [];
+    for (var i = a.length; i >= 0; i--) {
+      lcs[i] = [];
+      for (var j = b.length; j >= 0; j--) {
+        lcs[i][j] = (i === a.length || j === b.length) ? 0
+          : a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+      }
+    }
+    var ajouts = 0, retraits = 0;
+    function retrait(j) {
+      retraits++;
+      if (j < elems.length) elems[j].classList.add("inf2005-qcm-retrait-avant");
+      else if (elems.length) elems[elems.length - 1].classList.add("inf2005-qcm-retrait-apres");
+    }
+    i = 0; j = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; }
+      else if (lcs[i + 1][j] >= lcs[i][j + 1]) { retrait(j); i++; }
+      else { elems[j].classList.add("inf2005-qcm-ajout"); ajouts++; j++; }
+    }
+    for (; i < a.length; i++) retrait(j);
+    for (; j < b.length; j++) { elems[j].classList.add("inf2005-qcm-ajout"); ajouts++; }
+    return (variante.inf2005Diff = { ajouts: ajouts, retraits: retraits });
+  }
+
+  // Affiche le code du choix « valeur » (0 : code d'origine)
+  function afficherCode(q, valeur) {
+    var zone = q.querySelector(".inf2005-qcm-code");
+    if (!zone) return;
+    var blocs = zone.querySelectorAll(".inf2005-qcm-variante");
+    var cible = zone.querySelector('.inf2005-qcm-variante[data-variante="' + valeur + '"]') || blocs[0];
+    chaque(blocs, function (b) { b.hidden = b !== cible; });
+    var titre = zone.querySelector(".inf2005-qcm-code-titre");
+    if (!valeur) titre.textContent = "Code d'origine";
+    else if (cible === blocs[0]) titre.textContent = "Le choix " + lettre(q, valeur) + " ne modifie pas ce code.";
+    else {
+      var d = comparer(blocs[0], cible), details = [];
+      if (d.ajouts) details.push(pluriel(d.ajouts, "ligne") + " " + (d.ajouts > 1 ? "ajoutées ou modifiées" : "ajoutée ou modifiée") + " (surlignées)");
+      if (d.retraits) details.push(pluriel(d.retraits, "ligne") + " " + (d.retraits > 1 ? "retirées" : "retirée") + " (trait orangé)");
+      titre.textContent = "Code avec le choix " + lettre(q, valeur) + (details.length ? " : " + details.join(", ") + "." : ".");
+    }
+  }
+
+  function reinitialiser(q) {
+    q.classList.remove("repondue", "bonne", "mauvaise");
+    chaque(q.querySelectorAll("input"), function (r) {
+      r.checked = false;
+      r.disabled = false;
+      r.parentNode.classList.remove("correct", "incorrect");
+    });
+    q.querySelector(".inf2005-qcm-retroaction").hidden = true;
+    var reveler = q.querySelector('[data-action="reveler"]');
+    if (reveler) reveler.disabled = false;
+    afficherCode(q, 0);
+  }
+
+  qcm.addEventListener("change", function (e) {
+    var choisi = e.target;
+    var q = choisi.closest(".inf2005-qcm-question");
+    if (!q) return;
+    if (exploration) afficherCode(q, Number(choisi.value));
+    // Hors exploration, la première réponse choisie est aussitôt corrigée
+    else if (!q.classList.contains("repondue")) corriger(q, choisi);
   });
 
-  qcm.querySelector('[data-action="recommencer"]').addEventListener("click", function () {
-    questions.forEach(function (q) {
-      q.classList.remove("repondue", "bonne", "mauvaise");
-      Array.prototype.forEach.call(q.querySelectorAll("input"), function (r) {
-        r.checked = false;
-        r.disabled = false;
-        r.parentNode.classList.remove("correct", "incorrect");
-      });
-      q.querySelector(".inf2005-qcm-retroaction").hidden = true;
-    });
-    majBilan();
-    qcm.scrollIntoView({ behavior: "smooth" });
+  qcm.addEventListener("click", function (e) {
+    var bouton = e.target.closest("button[data-action]");
+    if (!bouton) return;
+    var action = bouton.getAttribute("data-action");
+    var q = bouton.closest(".inf2005-qcm-question");
+    if (action === "reveler") corriger(q, q.querySelector("input:checked"));
+    else if (action === "reinitialiser") { reinitialiser(q); majBilan(); }
+    else if (action === "recommencer") {
+      questions.forEach(reinitialiser);
+      majBilan();
+      qcm.scrollIntoView({ behavior: "smooth" });
+    }
   });
 
   majBilan();
